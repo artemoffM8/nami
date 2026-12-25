@@ -81,6 +81,20 @@ public enum JournalArchive {
                 journal, distrusted,
                 reason: "в журнале \(fromJournal) клеток, в снимке \(fromSnapshot)")
         }
+        // Одинаковое число ходов допускает замену цифры или перенос в другую
+        // клетку. Сверяем также исходные подсказки. У старых партий журнал
+        // начинается с цифр без ручных заметок, поэтому маски здесь не участвуют.
+        for index in 0..<BoardTopology.cellCount {
+            let expected = projection.board[index]
+            let actual = board[index]
+            guard expected.value == actual.value, expected.isGiven == actual.isGiven else {
+                var distrusted = projection.score
+                distrusted.markIntegrityBroken()
+                return .distrusted(
+                    journal, distrusted,
+                    reason: "цифры или исходные подсказки в журнале и снимке различаются")
+            }
+        }
         return .restored(journal, projection.score)
     }
 }

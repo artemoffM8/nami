@@ -182,22 +182,41 @@ final class JournalArchiveTests: XCTestCase {
     /// Журнал и снимок из разных моментов. Партию не выбрасываем — доска цела,
     /// — но счёт теряет право на таблицу лидеров.
     func testDivergenceKeepsBoardButDropsRecordability() {
-        let (journal, _) = playedSession(moves: 5)
+        let (journal, board) = playedSession(moves: 5)
         let (_, staleBoard) = playedSession(moves: 2)
+        var wrongDigit = board
+        wrongDigit[2].value = 1
+        var movedDigit = board
+        movedDigit[8] = board[2]
+        movedDigit[2] = CellState()
+        var changedGivens = board
+        changedGivens[0].isGiven = false
+        changedGivens[2].isGiven = true
 
-        guard case let .distrusted(_, score, reason) =
-                JournalArchive.restore(JournalArchive.encode(journal), board: staleBoard) else {
-            return XCTFail("расхождение обязано быть замечено")
+        for snapshot in [staleBoard, wrongDigit, movedDigit, changedGivens] {
+            guard case let .distrusted(_, score, reason) =
+                    JournalArchive.restore(JournalArchive.encode(journal), board: snapshot) else {
+                XCTFail("расхождение обязано быть замечено")
+                continue
+            }
+            XCTAssertFalse(score.isRecordable)
+            XCTAssertGreaterThan(score.displayScore, 0)
+            XCTAssertFalse(reason.isEmpty)
+            if snapshot == staleBoard {
+                XCTAssertTrue(reason.contains("5") && reason.contains("2"))
+            }
         }
-        XCTAssertFalse(score.isRecordable, "счёту доверять нельзя")
-        XCTAssertGreaterThan(score.displayScore, 0, "но партия остаётся играбельной")
-        XCTAssertTrue(reason.contains("5") && reason.contains("2"),
-                      "причина должна называть оба числа: \(reason)")
     }
 
     func testMatchingBoardIsTrusted() {
         for moves in 1...8 {
             let (journal, board) = playedSession(moves: moves)
+            var annotated = board
+            annotated[15].manualNotesMask = Digits.bit(1)
+            guard case .restored = JournalArchive.restore(
+                JournalArchive.encode(journal), board: annotated) else {
+                return XCTFail("ручные заметки не меняют право на запись")
+            }
             guard case .restored = JournalArchive.restore(
                 JournalArchive.encode(journal), board: board) else {
                 return XCTFail("ложное срабатывание сверки на \(moves) ходах")

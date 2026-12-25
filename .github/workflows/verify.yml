@@ -1,31 +1,62 @@
 name: verify
 
-# Верификатор — чистый Python и запускается без Xcode, поэтому живёт на
-# бесплатном ubuntu-раннере и отрабатывает за секунды. Сборка и тесты требуют
-# macOS-раннера: он в разы дороже по минутам, и включать его имеет смысл
-# только когда репозиторий начнёт принимать чужие изменения.
-
 on:
   push:
-    branches: [main]
+    branches: [main, atlas/nami-verification]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Проверка целостности проекта
+      - name: Check project structure, assets and catalog
         run: python3 Tools/verify_project.py
 
-      - name: Проверка импорта эталонного решателя Python
+  swift:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Show toolchain
         run: |
-          if [ -f ContentTools/python/nami_sudoku.py ]; then
-            python3 -c "import sys; sys.path.insert(0, 'ContentTools/python'); import nami_sudoku; print('эталонный решатель загружается')"
-          fi
+          xcodebuild -version
+          swift --version
+      - name: Test rules and replay
+        run: swift test --package-path Packages/NamiDomain
+      - name: Test SwiftData storage
+        run: swift test --package-path Packages/NamiData
+      - name: Check isolated candidate patterns
+        run: swift test --package-path Tools/SolverLab
+      - name: Compare Swift and Python deductions
+        shell: bash
+        run: |
+          swift run -c release --package-path Tools/SolverLab SolverLab trace App/Resources/Puzzles/classic.json | python3 Tools/check_traces.py
+      - name: Measure solver and hint latency
+        shell: bash
+        run: |
+          swift run -c release --package-path Tools/SolverLab SolverLab benchmark App/Resources/Puzzles/classic.json | python3 Tools/summarize_solver.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Build unsigned iOS Simulator app
+        run: |
+          xcodebuild -quiet -project NamiApp.xcodeproj -scheme NamiApp \
+            -configuration Debug -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO DEVELOPMENT_TEAM="" build
