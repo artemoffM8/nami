@@ -1,36 +1,51 @@
-# NAMI · Engineering notes
+# NAMI engineering notes
 
-[App screenshots](../README.md) · [Build instructions](../README.md#building) · [Known issues](../PROJECT_STATUS.md)
+[Demo](hidden-single.webp) · [Verification](../README.md#run-the-checks) · [Measurements](PERFORMANCE_PLAN.md) · [Known issues](../PROJECT_STATUS.md)
 
-## Why a Sudoku board needs more than 81 digits
+## Two boards, five moves, one misplaced digit
 
-Imagine that a player has already ruled out 7 in a cell. The board still looks the same, yet the next useful hint has changed. When a practice drill used to reconstruct candidates from the visible digits, that 7 could reappear. The drill could then offer an easier step than the one the player was trying to learn.
+A player returns to a saved game. The snapshot contains five player digits. The event journal also replays to five. Should the score count?
 
-The [training module](../Packages/NamiDomain/Sources/NamiDomain/Dojo.swift) now saves earlier eliminations when it creates a position. The [regression tests](../Packages/NamiDomain/Tests/NamiDomainTests/DojoTests.swift) include a case where omitting that history changes the easiest available step.
+The original check said yes. It compared two counts. Changing a digit, moving it to another cell or swapping which cells were given could leave those counts identical. Each of those three cases reproduced a false match in the [archive test](../Packages/NamiDomain/Tests/NamiDomainTests/JournalArchiveTests.swift#L184).
 
-The same [solver](../Packages/NamiDomain/Sources/NamiDomain/HumanSolver.swift) rates puzzles and selects practice positions. This keeps instruction consistent with the difficulty scale. It also means changing the order of the 21 techniques can change which steps appear in a drill.
+[JournalArchive](../Packages/NamiDomain/Sources/NamiDomain/JournalArchive.swift) now checks the value and given flag of each of the 81 cells after the count check. A mismatch preserves the playable snapshot and marks the score ineligible for records. Manual notes are excluded because older journals can start from digits alone. A regression case keeps an annotated board eligible.
 
-## What happens when a move is interrupted?
+```mermaid
+flowchart TD
+    A["GameSessionStore buffers a command"] --> B["SessionJournal validates a copy"]
+    B --> C["SavedGameStore saves snapshot and journal together"]
+    C --> D["Restore snapshot"]
+    C --> E["Replay events into board and score"]
+    D --> F{"Do values and givens match?"}
+    E --> F
+    F -->|Yes| G["Keep replayed score and eligibility"]
+    F -->|No| H["Keep snapshot and disallow records"]
+```
 
-A player places a digit. The board updates, the app removes related notes and the score changes. If a crash happens between independent saves, the player might return to a correct board with missing points.
+[SessionJournal](../Packages/NamiDomain/Sources/NamiDomain/SessionJournal.swift) only accepts a command after every event in the trial copy passes validation. A second delivery of an identical event is harmless. Unknown event versions and sequence gaps stop restoration. An unreadable archive leaves the snapshot available with an integrity warning.
 
-The [journal](../Packages/NamiDomain/Sources/NamiDomain/SessionJournal.swift) groups events by player command. Replaying the journal reconstructs board and score together. Undo restores the affected notes. This design adds responsibility to the replay code, including handling repeated deliveries, incomplete commands and unknown event versions.
+[SavedGameStore](../Packages/NamiData/Sources/NamiData/SavedGameStore.swift) batches routine saves for 500 ms and writes the snapshot and journal with one SwiftData save. An abrupt exit can still lose an unsaved command. The store currently suppresses save errors. Handling a failed write and testing recovery on a physical device remain open.
 
-[Read the replay and failure tests](../Packages/NamiDomain/Tests/NamiDomainTests/SessionJournalTests.swift)
+## Why a drill needs more than 81 digits
 
-## Where the implementation lives
+Suppose an earlier deduction ruled out a 7 without placing a digit. Rebuilding the board from digits alone would put that 7 back. The next available deduction could then be easier than the technique the player chose to practice.
+
+[Dojo](../Packages/NamiDomain/Sources/NamiDomain/Dojo.swift) carries the earlier eliminations into the drill. The [drill tests](../Packages/NamiDomain/Tests/NamiDomainTests/DojoTests.swift) cover a position where losing them changes the next step. In a live game, [HintPlanner](../Packages/NamiDomain/Sources/NamiDomain/HintPlanner.swift) recomputes from the current board and routes visible conflicts to conflict guidance. User pencil marks do not constrain the solver.
+
+## How to catch two implementations drifting apart
+
+[SolverLab](../Tools/SolverLab) emits a Swift trace for each puzzle. [The Python comparator](../Tools/check_traces.py) reruns the reference solver and checks the order of techniques, placements, eliminations, premise cells and affected cells. It compares rating, work score and dependency depth with both the reference and the catalog. Within each move, cell lists are sorted to ignore enumeration order.
+
+The bundled catalog produced **19,011 matching steps on 345 puzzles** across 19 techniques. [Two focused tests](../Tools/SolverLab/Tests/SolverLabTests/TechniqueTests.swift) directly exercise Naked Quad and Jellyfish using constructed candidate patterns. They check the exact cells and digits removed. Neither technique occurs in the catalog traces.
+
+Agreement has limits. Both implementations skip a naked subset of size N when exactly N cells qualify as possible members. A broader search can eliminate candidates from other cells with more than N options. A local trial broadening that search changed rating, work or depth for 25 catalog entries. Changing the published rater requires a versioned catalog review. This run preserves the current ratings.
+
+## Code map
 
 | Layer | Responsibility |
 | --- | --- |
-| [NamiDomain](../Packages/NamiDomain) | Solver, hints, scoring, journal and training. The domain returns localization keys to the app. |
-| [NamiData](../Packages/NamiData) | SwiftData storage, saved games and progress integrity. |
-| [NamiExperience](../Packages/NamiExperience) | Themes, animation, sound and feedback. |
-| [App](../App/Sources) | SwiftUI screens, navigation, localization and session orchestration. |
-
-## How to verify it
-
-The [Python verifier](../Tools/verify_project.py) checks project membership, bundled assets and the 345-puzzle catalog. For each puzzle it checks deductions against the solution and tries solving again with techniques below the assigned difficulty.
-
-The [Swift regression suite](../Packages/NamiDomain/Tests/NamiDomainTests/SolverRegressionTests.swift) compares 15 fixed cases with expected values from the reference implementation. This is a sample of solver behavior. The [176 package tests](../README.md#run-the-checks) also cover journal replay, score calculation and storage integrity.
-
-Device performance, accessibility and end-to-end UI behavior require separate checks. See the [performance plan](PERFORMANCE_PLAN.md).
+| [App](../App/Sources) | SwiftUI screens, routing, localization and orchestration of player commands |
+| [NamiDomain](../Packages/NamiDomain) | Solver, hints, scoring, journal replay and training |
+| [NamiData](../Packages/NamiData) | SwiftData models, saved games, progress and rating integrity |
+| [NamiExperience](../Packages/NamiExperience) | Themes, animation, audio and feedback |
+| [SolverLab](../Tools/SolverLab) | Mac-only trace comparison and performance measurements outside the app target |

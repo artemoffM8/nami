@@ -6,9 +6,20 @@ NAMI teaches Sudoku one deduction at a time. Ask for a hint, see why a candidate
 
 **iOS 18+** · SwiftUI · SwiftData · English and Russian
 
+![The 2 in row one and the 2 in column three leave only row three, column two in the top-left box.](docs/hidden-single.webp)
+
+[22-second video](https://raw.githubusercontent.com/artemoffM8/nami/main/docs/hidden-single.webm) · [Solver benchmarks](docs/PERFORMANCE_PLAN.md) · [Why the save check missed a changed digit](docs/ENGINEERING_CASE_STUDY.md)
+
+This annotated walkthrough uses NAMI screenshots. The two visible 2s leave just one possible cell in the top-left box. Sudoku players call this a hidden single.
+
+<details>
+<summary>Five app screens</summary>
+
 | Home | Game | Layered hint | Technique path | Drill |
 |---|---|---|---|---|
 | <img src="docs/screenshots/01-home.png" width="150" alt="Home screen"> | <img src="docs/screenshots/02-board.png" width="150" alt="Sudoku board"> | <img src="docs/screenshots/03-hint.png" width="150" alt="Layered hint"> | <img src="docs/screenshots/04-dojo.png" width="150" alt="Technique curriculum"> | <img src="docs/screenshots/05-drill.png" width="150" alt="Training drill"> |
+
+</details>
 
 ## From a hint to a practice drill
 
@@ -26,12 +37,15 @@ A move can change a digit, clear several notes and earn points. Saving those cha
 
 ## Run the checks
 
-From the repository root on macOS 15+ with Xcode 26 and Python 3.12:
+Run these commands from the repository root on macOS 15+ with Xcode 26+ and Python 3.12.
 
 ```bash
+set -o pipefail
 swift test --package-path Packages/NamiDomain
 swift test --package-path Packages/NamiData
+swift test --package-path Tools/SolverLab
 python3 Tools/verify_project.py
+swift run -c release --package-path Tools/SolverLab SolverLab trace App/Resources/Puzzles/classic.json | python3 Tools/check_traces.py
 ```
 
 | Check | What it covers |
@@ -39,8 +53,11 @@ python3 Tools/verify_project.py
 | [NamiDomain](Packages/NamiDomain) · 164 tests | Solver, scoring, journal replay, rating and drills. [15 reference puzzles](Packages/NamiDomain/Tests/NamiDomainTests/SolverRegressionTests.swift) check Swift results against ratings, work scores and dependency depths from the Python reference. |
 | [NamiData](Packages/NamiData) · 12 tests | Progress and rating integrity using an in-memory SwiftData store. |
 | [Python verifier](Tools/verify_project.py) | Project structure, resources, localization and solver checks across the [345-puzzle catalog](App/Resources/Puzzles/classic.json). |
+| [SolverLab](Tools/SolverLab) · 2 tests | Dedicated candidate patterns for Naked Quad and Jellyfish, which do not occur in the catalog traces. |
 
-The [GitHub Actions workflow](.github/workflows/verify.yml) runs the Python checks on Linux. Run the two Swift suites separately on macOS. They cover the packages, leaving app screens and device behavior for separate testing.
+[GitHub Actions](.github/workflows/verify.yml) checks project integrity on Linux. On macOS it runs **178 tests**, compares Swift and Python traces, measures solver latency and builds the unsigned app for iOS Simulator.
+
+The two solvers agreed on **19,011 steps across 345 puzzles**. Each comparison checks the technique, digit placement, eliminated candidates, premises and affected cells. [Reproduce the measurements](docs/PERFORMANCE_PLAN.md). UI interaction and device behavior require separate testing.
 
 ## Building
 

@@ -6,9 +6,20 @@ NAMI учит решать судоку шаг за шагом. Подсказк
 
 **iOS 18+** · SwiftUI · SwiftData · Русский и английский интерфейс
 
+![В верхнем левом блоке двойка подходит только для второй клетки третьей строки.](docs/hidden-single.webp)
+
+[Видео · 22 секунды](https://raw.githubusercontent.com/artemoffM8/nami/main/docs/hidden-single.webm) · [Замеры решателя](docs/PERFORMANCE_PLAN.md) · [Почему две доски с пятью ходами могут различаться](docs/ENGINEERING_CASE_STUDY.md)
+
+В ролике на экранах приложения показана «скрытая одиночка». Двойки в первой строке и третьем столбце оставляют для цифры 2 только одну клетку в верхнем левом блоке.
+
+<details>
+<summary>Пять экранов приложения</summary>
+
 | Главная | Партия | Слои подсказки | Путь техник | Упражнение |
 |---|---|---|---|---|
 | <img src="docs/screenshots/01-home.png" width="150" alt="Главный экран"> | <img src="docs/screenshots/02-board.png" width="150" alt="Доска судоку"> | <img src="docs/screenshots/03-hint.png" width="150" alt="Слои подсказки"> | <img src="docs/screenshots/04-dojo.png" width="150" alt="Учебный план"> | <img src="docs/screenshots/05-drill.png" width="150" alt="Упражнение"> |
+
+</details>
 
 ## Как из подсказки получается упражнение
 
@@ -26,12 +37,15 @@ NAMI учит решать судоку шаг за шагом. Подсказк
 
 ## Проверка
 
-Команды запускаются из корня репозитория на macOS 15+ с Xcode 26 и Python 3.12.
+Команды запускаются из корня репозитория на macOS 15+ с Xcode 26+ и Python 3.12.
 
 ```bash
+set -o pipefail
 swift test --package-path Packages/NamiDomain
 swift test --package-path Packages/NamiData
+swift test --package-path Tools/SolverLab
 python3 Tools/verify_project.py
+swift run -c release --package-path Tools/SolverLab SolverLab trace App/Resources/Puzzles/classic.json | python3 Tools/check_traces.py
 ```
 
 | Набор | Что проверяет |
@@ -39,8 +53,11 @@ python3 Tools/verify_project.py
 | [NamiDomain](Packages/NamiDomain) · 164 теста | Решение, счёт, журнал, рейтинг и тренировки. На [15 контрольных задачах](Packages/NamiDomain/Tests/NamiDomainTests/SolverRegressionTests.swift) результаты Swift сверяются с эталонными значениями из Python по трём параметрам. |
 | [NamiData](Packages/NamiData) · 12 тестов | Целостность прогресса и рейтинга в хранилище SwiftData в памяти. |
 | [Проверки на Python](Tools/verify_project.py) | Структура проекта, ресурсы, локализация и работа решателя на [345 задачах каталога](App/Resources/Puzzles/classic.json). |
+| [SolverLab](Tools/SolverLab) · 2 теста | Отдельные позиции для Naked Quad и Jellyfish. В каталоге эти приёмы не встречаются. |
 
-[GitHub Actions](.github/workflows/verify.yml) запускает проверки на Python под Linux. Оба набора тестов Swift запускаются отдельно на Mac. Интерфейс приложения и поведение на устройстве требуют отдельной проверки.
+[GitHub Actions](.github/workflows/verify.yml) запускает проверки проекта в Linux, а на macOS выполняет **178 тестов**, сверяет ходы Swift и Python, замеряет время решения и собирает приложение для симулятора iOS без подписи.
+
+На 345 задачах совпали **19 011 шагов**. Для каждого шага сверяются техника, поставленная цифра, исключённые кандидаты, исходные и изменённые клетки. [Как повторить замеры](docs/PERFORMANCE_PLAN.md). Интерфейс и поведение на устройстве проверяются отдельно.
 
 ## Сборка
 

@@ -7,7 +7,7 @@
 ## 1. Что это
 
 iOS-приложение «судоку без тревоги»: SwiftUI + SwiftData, deployment target iOS 18,
-Swift 5 language mode, Xcode 26.6. Все комментарии в коде на русском.
+Swift 5 language mode. Пакеты проверены с Xcode 27.3.
 
 Структура:
 
@@ -119,9 +119,11 @@ Packages/NamiDomain/Tests/NamiDomainTests/DojoTests.swift
 
 ## 6. Проверка
 
-На macOS прошли 164 теста NamiDomain и 12 тестов NamiData. Второй набор использует хранилище в памяти. В журнале CoreData при этом есть сообщение о недоступной проверке регистрации уведомлений об изменении хранилища. Поведение уведомлений на устройстве требует отдельной проверки.
+На macOS прошли 164 теста NamiDomain, 12 тестов NamiData и 2 теста SolverLab. NamiData использует хранилище в памяти. В журнале CoreData при этом есть сообщение о недоступной проверке регистрации уведомлений об изменении хранилища. В [чистом окружении с Xcode 26.6](https://github.com/artemoffM8/nami/actions/runs/51727336532) сообщение не повторилось. Поведение уведомлений на устройстве требует отдельной проверки.
 
-[Команды для запуска тестов и проверок](README.ru.md#проверка) · [Последние проверки Python](https://github.com/artemoffM8/nami/actions/workflows/verify.yml)
+[Команды для запуска тестов и проверок](README.ru.md#проверка) · [Проверки Python, Swift и сборки iOS](https://github.com/artemoffM8/nami/actions/workflows/verify.yml)
+
+**Сверка сохранений.** Три варианта рассинхронизации проходили проверку количества ходов. Теперь при восстановлении сравниваются значения и признаки исходных подсказок всех 81 клеток. Ручные пометки хранятся отдельно. [Разбор](docs/ENGINEERING_CASE_STUDY.md).
 
 **Проверки целостности проекта.** Скрипт проверяет типичные причины скрытых ошибок. Например, тестовый файл на диске, но не в
 `project.pbxproj`; забытый `case` в `replay()`; живой RNG в отрисовке эффектов;
@@ -175,6 +177,8 @@ Packages/NamiDomain/Tests/NamiDomainTests/DojoTests.swift
 | `DailyProgress` никогда не пишется | `ProgressRepository.upsertDaily` | Вызывающих нет; `leaderboardSubmitted` мёртв. Оживлённый `isLeaderboardEligible` корректен, но невидим: `GameResult.dailyScore` пишется и никем не читается |
 | Неограниченные выборки в `ProgressRepository` | `ProgressRepository.swift:86-150` | Ни `fetchLimit`, ни предикатов, ни `propertiesToFetch`; `GameResult` не чистится никогда. Частота вызовов снижена (~35 → 1), сами запросы остались широкими |
 | `payloadDigest` удостоверяет только `payload` | `SessionJournal.swift` | Повреждение `sessionID`/`sequence` ловится, а повреждённый `commandID` молча перегруппирует команды |
+| Ограничение поиска явных подмножеств | `HumanSolver.swift` и `nami_sudoku.py` | При ровно N подходящих клетках поиск подмножества размера N пропускается. Пробное расширение поиска изменило показатели 25 задач. Нужна проверка версии рейтинга и каталога |
+| Ошибка сохранения не попадает в интерфейс | `SavedGameStore.saveNow` | Ошибка `context.save()` подавляется. Нужны проверка отказа записи и безопасная повторная попытка |
 | App-слой не покрыт тестами вообще | `generate_xcodeproj.py:54` | Тестового таргета для приложения нет. `GameSessionStore` и `AppRouter` — ~1550 строк, где принимаются решения о счёте, — проверяются только чтением |
 
 Не проверялось ни разу: **iPad и landscape** (заявлены в Info.plist),
