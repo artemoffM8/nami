@@ -1,153 +1,67 @@
-> 🇷🇺 Русская версия: [README.ru.md](README.ru.md)
+# NAMI · Sudoku for iOS
 
-# NAMI
+[Русская версия](README.ru.md) · [Engineering case study](docs/ENGINEERING_CASE_STUDY.md) · [Project checks](https://github.com/artemoffM8/nami/actions/workflows/verify.yml)
 
-An anxiety-free Sudoku for iOS: no streaks that reset, no timer in your face,
-no global leaderboards. Instead — a clarity rating, technique training, and a
-calendar that can only grow.
+NAMI teaches Sudoku one deduction at a time. Ask for a hint, see why a candidate can be ruled out, then practice the same technique on a position from a real puzzle. You can take a break without losing a streak.
 
-SwiftUI + SwiftData, iOS 18+, Swift 5. Localized in English and Russian.
+**iOS 18+** · SwiftUI · SwiftData · English and Russian
 
 | Home | Game | Layered hint | Technique path | Drill |
 |---|---|---|---|---|
 | <img src="docs/screenshots/01-home.png" width="150" alt="Home screen"> | <img src="docs/screenshots/02-board.png" width="150" alt="Sudoku board"> | <img src="docs/screenshots/03-hint.png" width="150" alt="Layered hint"> | <img src="docs/screenshots/04-dojo.png" width="150" alt="Technique curriculum"> | <img src="docs/screenshots/05-drill.png" width="150" alt="Training drill"> |
 
-The drill board shows the candidates the solver actually had at that point —
-not the ones you would derive from the digits alone. That distinction is the
-whole reason the training is worth anything; see below.
+## From a hint to a practice drill
 
----
+The [solver](Packages/NamiDomain/Sources/NamiDomain/HumanSolver.swift) works through [21 techniques](Packages/NamiDomain/Sources/NamiDomain/SudokuTechnique.swift) in order of difficulty. The hardest step it uses determines a puzzle’s rating. For a drill, the solver pauses just before it would use the requested technique.
 
-## What's interesting here, engineering-wise
+Two boards can have identical digits and different valid pencil marks. An earlier deduction may already have eliminated a candidate. Recomputing candidates from the digits alone would bring it back and could make a simpler move possible. [Dojo](Packages/NamiDomain/Sources/NamiDomain/Dojo.swift) carries those eliminations into the exercise. [See the regression tests](Packages/NamiDomain/Tests/NamiDomainTests/DojoTests.swift).
 
-The app is built around three problems, each of which turned out to be harder
-than it looks.
+## Keeping the board and score in sync
 
-### A difficulty rating you can trust
+A move can change a digit, clear several notes and earn points. Saving those changes separately risks restoring a new board with an old score after an interruption. NAMI groups the events for each command in an [append-only journal](Packages/NamiDomain/Sources/NamiDomain/SessionJournal.swift).
 
-The solver reproduces 21 human techniques — from `fullHouse` to `turbotFish`,
-including the three "direct" variants from Sudoku Explainer. It doesn't
-brute-force: it deduces, and a puzzle's rating equals the difficulty of the
-hardest technique the puzzle required.
+- [Replay tests](Packages/NamiDomain/Tests/NamiDomainTests/SessionJournalTests.swift#L259) compare the reconstructed board and score with the live game.
+- [Undo tests](Packages/NamiDomain/Tests/NamiDomainTests/SessionJournalTests.swift#L359) check that undoing a move restores notes removed automatically.
+- [Scoring](Packages/NamiDomain/Sources/NamiDomain/SessionScore.swift) uses integer arithmetic. The order in which points are awarded determines where leftover points go, so a particular square cannot be saved for a higher payout.
 
-Verified by two properties, not by agreement with someone else's program:
+## Run the checks
 
-- **correctness** — not a single wrong deduction across 501 puzzles;
-- **tightness** — not a single overestimated rating across the 345-puzzle catalog.
-
-A reference implementation in Python is kept line-for-line with the Swift
-version and guarded by a regression test. The academic anchor is Pelánek's
-survey (arXiv 1403.7373), which shows technique-based ratings correlate with
-real solvers' times at about 0.69 — which is why the app has a telemetry seam
-for recalibrating the `SE → D` mapping on real data.
-
-### Scoring that matches bit for bit
-
-Not a single `Double` on the path to the final score. Floating-point
-arithmetic can drift in the last digit across devices and compiler versions,
-and a leaderboard must match exactly — so all scoring is integer-only with a
-single `roundHalfUp` rounding.
-
-The score budget is normalized by the number of empty cells: puzzles with
-different given densities are otherwise incomparable. The budget remainder is
-distributed by **award order**, not by cell index — otherwise a player could
-hoard known "expensive" cells for a high multiplier.
-
-The penalty for a confirmed mistake is, by construction, larger than the
-maximum reward for a single move, so guessing digits has negative expected
-value. This is enforced by a test, not by an argument.
-
-### A journal instead of two snapshots
-
-The board and the score are projections of a single append-only history. They
-used to be saved separately, and a crash between the two writes left them at
-different moments of the game: the digit is on the board, the points for it
-are not. There was nothing to notice it with.
-
-A player command is written in one transaction. States legitimately diverge
-inside a command, so the unit of disk write is the command, not the event —
-expressed in the API by a type, not by a comment. Undo restores exactly,
-including notes removed by auto-reduction: the journal records intent, and
-replay drives the same `MoveHistory` as a live game.
-
-### Training on real positions
-
-A drill isn't generated from a random grid. The solver runs a catalog puzzle
-up to the first moment the studied technique is required — that board state
-is the exercise. The position is guaranteed to be reachable, the puzzle is
-verified to have a unique solution, and "the technique is required here" is
-decided by the same code that rates difficulty in the game.
-
----
-
-## Structure
-
-| Module | Lines | Contents |
-|---|---:|---|
-| `Packages/NamiDomain` | 3,591 | Solver, rating, scoring, journal, dojo. Foundation only |
-| `Packages/NamiData` | 925 | SwiftData models and repositories |
-| `Packages/NamiExperience` | 1,801 | Themes, sound, effects, animations |
-| `App/Sources` | 5,023 | Screens and orchestration |
-| Tests | 1,625 | 176 tests: the domain, plus progress integrity in the storage layer |
-
-The domain knows nothing about UI, storage, or localization: it returns
-string keys, and the text lives in the app.
-
----
-
-## Verification
+From the repository root on macOS 15+ with Xcode 26 and Python 3.12:
 
 ```bash
-python3 Tools/generate_xcodeproj.py   # the project is generated, never hand-edited
-python3 Tools/verify_project.py       # 2,913 checks, ~2 s
+swift test --package-path Packages/NamiDomain
+swift test --package-path Packages/NamiData
+python3 Tools/verify_project.py
 ```
 
-The verifier is not a linter. It hosts checks for classes of errors **that
-don't crash** and therefore evade tests:
+| Check | What it covers |
+| --- | --- |
+| [NamiDomain](Packages/NamiDomain) · 164 tests | Solver, scoring, journal replay, rating and drills. [15 reference puzzles](Packages/NamiDomain/Tests/NamiDomainTests/SolverRegressionTests.swift) check Swift results against ratings, work scores and dependency depths from the Python reference. |
+| [NamiData](Packages/NamiData) · 12 tests | Progress and rating integrity using an in-memory SwiftData store. |
+| [Python verifier](Tools/verify_project.py) | Project structure, resources, localization and solver checks across the [345-puzzle catalog](App/Resources/Puzzles/classic.json). |
 
-- a test file exists on disk but isn't included in the project — tests "pass" without running;
-- a forgotten `case` in `replay()` silently drops part of the history;
-- a live RNG in effect rendering breaks frame reproducibility;
-- a missing sound-kit file manifests only as silence;
-- a technique in the curriculum with no material in the catalog;
-- five score-integrity invariants found in review.
-
-Every one of these checks appeared after a real defect, not in advance.
-
----
-
-## Assets
-
-The catalog is 345 puzzles with SE ratings, technique annotations and expected
-solve times. The audio is synthesized in code (FM synthesis, Karplus–Strong,
-Schroeder reverb) and is licensing-clean. Three themed sound kits are stored
-as CAF/ALAC: lossless 4× compression, 55 → 14 MB, PCM verified byte-for-byte.
-AAC won't do here — it adds priming silence and breaks seamless loops.
-
----
-
-## Status
-
-Runs on device. Known issues, next steps, and approaches tried and rejected
-are in [PROJECT_STATUS.md](PROJECT_STATUS.md) (in Russian).
+The [GitHub Actions workflow](.github/workflows/verify.yml) runs the Python checks on Linux. Run the two Swift suites separately on macOS. They cover the packages, leaving app screens and device behavior for separate testing.
 
 ## Building
 
-Requires Xcode 26 and the iOS 18 SDK.
+The iOS deployment target is 18.0. The project generator uses Swift 5 language mode. Regenerate the Xcode project after adding or moving source files.
 
 ```bash
-python3 Tools/generate_xcodeproj.py   # the project is generated by a script
+python3 Tools/generate_xcodeproj.py
 open NamiApp.xcodeproj
 ```
 
-No signing is needed for the simulator. To build for a device, provide your
-own development team — it is intentionally absent from the repository:
+Select the NamiApp scheme and an iPhone simulator. For a physical device, replace the placeholder below with your own team ID and reopen the generated project.
 
 ```bash
 export NAMI_DEVELOPMENT_TEAM=XXXXXXXXXX
 python3 Tools/generate_xcodeproj.py
 ```
 
+## Project notes
+
+[Architecture and trade-offs](docs/ENGINEERING_CASE_STUDY.md) · [Scoring rules](docs/SCORE_SPEC.md) · [Known issues in Russian](PROJECT_STATUS.md) · [Performance plan](docs/PERFORMANCE_PLAN.md)
+
 ## License
 
-© 2026 artemoffM8. Source published for reference; see [LICENSE](LICENSE).
+© 2026 artemoffM8. Source published for reference. See [LICENSE](LICENSE).

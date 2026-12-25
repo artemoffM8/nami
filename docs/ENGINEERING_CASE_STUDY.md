@@ -1,83 +1,36 @@
-# NAMI — Engineering Case Study
+# NAMI · Engineering notes
 
-> A native iOS Sudoku experience designed around learning and clarity rather than pressure-driven engagement.
+[App screenshots](../README.md) · [Build instructions](../README.md#building) · [Known issues](../PROJECT_STATUS.md)
 
-**Repository:** [NAMI](../README.md) · **Screenshots:** [README gallery](../README.md) · **Project status:** [PROJECT_STATUS.md](../PROJECT_STATUS.md)
+## Why a Sudoku board needs more than 81 digits
 
-## At a glance
+Imagine that a player has already ruled out 7 in a cell. The board still looks the same, yet the next useful hint has changed. When a practice drill used to reconstruct candidates from the visible digits, that 7 could reappear. The drill could then offer an easier step than the one the player was trying to learn.
 
-| Dimension | Implementation |
-|---|---|
-| Platform | iOS 18+, Swift 5, SwiftUI, SwiftData |
-| Core algorithm | Human-style Sudoku solver covering 21 techniques |
-| Architecture | Foundation-only domain, separate persistence and experience modules |
-| Data integrity | Append-only command journal with deterministic replay |
-| Scoring | Integer-only arithmetic with explicit rounding |
-| Quality controls | Documented 176 tests and 2,913 project-verifier checks (repository-reported figures; re-run to confirm) |
-| Localization | English and Russian |
+The [training module](../Packages/NamiDomain/Sources/NamiDomain/Dojo.swift) now saves earlier eliminations when it creates a position. The [regression tests](../Packages/NamiDomain/Tests/NamiDomainTests/DojoTests.swift) include a case where omitting that history changes the easiest available step.
 
-## Product problem
+The same [solver](../Packages/NamiDomain/Sources/NamiDomain/HumanSolver.swift) rates puzzles and selects practice positions. This keeps instruction consistent with the difficulty scale. It also means changing the order of the 21 techniques can change which steps appear in a drill.
 
-Many puzzle apps optimize for urgency, streak retention, and competition. NAMI explores a different product experience: layered hints, a curriculum of solving techniques, and progress that does not punish taking a break.
+## What happens when a move is interrupted?
 
-The technical challenge is to make those mechanics consistent and explainable. A hint, a difficulty rating, and a training drill must agree about *why* a particular move is justified.
+A player places a digit. The board updates, the app removes related notes and the score changes. If a crash happens between independent saves, the player might return to a correct board with missing points.
 
-## Engineering decisions
+The [journal](../Packages/NamiDomain/Sources/NamiDomain/SessionJournal.swift) groups events by player command. Replaying the journal reconstructs board and score together. Undo restores the affected notes. This design adds responsibility to the replay code, including handling repeated deliveries, incomplete commands and unknown event versions.
 
-### 1. One solver for difficulty and teaching
+[Read the replay and failure tests](../Packages/NamiDomain/Tests/NamiDomainTests/SessionJournalTests.swift)
 
-The domain solver models 21 human techniques. Difficulty reflects the hardest technique needed by a puzzle, rather than an opaque brute-force score. The same solver advances catalog puzzles to reachable positions for technique drills, reducing disagreement between assessment and instruction.
+## Where the implementation lives
 
-The repository documents checks against a 501-puzzle deduction set and a 345-puzzle catalog, alongside a Python reference implementation. These are project-reported validation results, not independently reproduced measurements in this case study.
+| Layer | Responsibility |
+| --- | --- |
+| [NamiDomain](../Packages/NamiDomain) | Solver, hints, scoring, journal and training. The domain returns localization keys to the app. |
+| [NamiData](../Packages/NamiData) | SwiftData storage, saved games and progress integrity. |
+| [NamiExperience](../Packages/NamiExperience) | Themes, animation, sound and feedback. |
+| [App](../App/Sources) | SwiftUI screens, navigation, localization and session orchestration. |
 
-### 2. Deterministic scoring
+## How to verify it
 
-Scoring uses integer arithmetic and a defined rounding rule to avoid floating-point drift across environments. The design also normalizes rewards by puzzle density and penalizes confirmed mistakes more than a single move can reward.
+The [Python verifier](../Tools/verify_project.py) checks project membership, bundled assets and the 345-puzzle catalog. For each puzzle it checks deductions against the solution and tries solving again with techniques below the assigned difficulty.
 
-**Trade-off:** this requires more explicit accounting logic, but makes score behavior reproducible and testable.
+The [Swift regression suite](../Packages/NamiDomain/Tests/NamiDomainTests/SolverRegressionTests.swift) compares 15 fixed cases with expected values from the reference implementation. This is a sample of solver behavior. The [176 package tests](../README.md#run-the-checks) also cover journal replay, score calculation and storage integrity.
 
-### 3. An append-only journal for game integrity
-
-Persisting the board and score independently can leave them inconsistent after an interrupted write. NAMI instead records player commands transactionally and derives the current state through replay. Undo can restore not just digits but the associated notes and scoring consequences.
-
-**Trade-off:** replay and journal invariants add complexity, but establish one source of truth.
-
-### 4. A verifier for silent project failures
-
-The project includes a Python verifier for errors that ordinary runtime tests may miss: unregistered test files, incomplete replay handling, missing sound assets, and non-deterministic effects.
-
-This is an example of converting discovered failure modes into repeatable checks rather than relying only on manual review.
-
-## Architecture
-
-```text
-SwiftUI application
-   |-- NamiExperience: presentation, sound, effects
-   |-- NamiData: SwiftData persistence
-   `-- NamiDomain: solver, rating, scoring, journal, training
-          (Foundation-only domain logic)
-```
-
-The domain returns localization keys instead of UI strings, keeping the core logic independent of presentation and language.
-
-## Demonstration
-
-See the [five-screen screenshot gallery](../README.md) for the home screen, puzzle board, layered hints, technique curriculum, and training drill.
-
-For local evaluation, follow the [build and verification instructions](../README.md#building) in the main README. An Apple development environment is required for an iOS build; no hosted demo or App Store release is claimed here.
-
-## What this project demonstrates
-
-- Translating a product philosophy into concrete, testable mechanics
-- Algorithm design and explainable behavior
-- Separation of domain, persistence, and presentation
-- Deterministic state management and crash-consistency thinking
-- Engineering quality practices beyond a conventional unit-test suite
-
-## Limitations and next steps
-
-This document describes repository-documented implementation and checks. It does not claim independent execution of the iOS app or verification suite. For current issues and roadmap, consult [PROJECT_STATUS.md](../PROJECT_STATUS.md).
-
----
-
-*Technical details and source code remain in the [main repository](../README.md).*
+Device performance, accessibility and end-to-end UI behavior require separate checks. See the [performance plan](PERFORMANCE_PLAN.md).
