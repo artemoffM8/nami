@@ -24,10 +24,7 @@ jobs:
       - name: Проверка целостности проекта
         run: python3 Tools/verify_project.py
 
-      - name: Решатель против эталонной реализации
-        # Python-версия решателя держится строка в строку со Swift и
-        # сверяется на каталоге: расхождение означает, что одна из двух
-        # реализаций изменилась в одиночку.
+      - name: Проверка импорта эталонного решателя Python
         run: |
           if [ -f ContentTools/python/nami_sudoku.py ]; then
             python3 -c "import sys; sys.path.insert(0, 'ContentTools/python'); import nami_sudoku; print('эталонный решатель загружается')"

@@ -1,6 +1,6 @@
 # NAMI — Engineering Measurements, Phase 1
 
-This phase introduces **reproducible measurements**, not claims of iOS performance.
+This phase measures the Python verifier. App performance requires a separate run on a specified Apple device.
 
 ## Existing architecture: audit findings
 
@@ -8,7 +8,7 @@ This phase introduces **reproducible measurements**, not claims of iOS performan
 - `Tools/verify_project.py` performs static/project-integrity checks without Xcode.
 - The current Ubuntu CI runs this verifier and imports the Python reference solver. It **does not** build the iOS app or run Swift/XCUITest tests.
 - `Packages/NamiDomain` is Foundation-only and is a suitable target for future isolated algorithm benchmarks.
-- `PROJECT_STATUS.md` reports an earlier snapshot (158 tests / 2,903 verifier checks), whereas the current README reports 176 / 2,913. These are dated claims, not live results.
+- [Package test counts and commands](../README.md#run-the-checks) cover the Swift domain and storage suites. [Device checks and open issues](../PROJECT_STATUS.md) are tracked separately.
 
 ## Implemented now
 
@@ -26,4 +26,4 @@ The script runs the existing verifier in a subprocess, captures elapsed wall-clo
 4. Add XCUITest for launch, hint, undo, persistence, VoiceOver, and Dynamic Type.
 5. Compare against a checked-in baseline only on equivalent hardware and software, with an explicitly chosen regression budget.
 
-**Do not claim:** FPS, energy efficiency, launch latency, or solver throughput before those measurements exist.
+Frame rate, energy use, launch latency and solver throughput still need device measurements.
