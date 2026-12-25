@@ -8,7 +8,7 @@ NAMI teaches Sudoku one deduction at a time. Ask for a hint, see why a candidate
 
 ![The 2 in row one and the 2 in column three leave only row three, column two in the top-left box.](docs/hidden-single.webp)
 
-[22-second video](https://raw.githubusercontent.com/artemoffM8/nami/main/docs/hidden-single.webm) · [Solver benchmarks](docs/PERFORMANCE_PLAN.md) · [Why the save check missed a changed digit](docs/ENGINEERING_CASE_STUDY.md)
+[Download video · WebM · 22s](docs/hidden-single.webm) · [Solver benchmarks](docs/PERFORMANCE_PLAN.md) · [Why the save check missed a changed digit](docs/ENGINEERING_CASE_STUDY.md)
 
 This annotated walkthrough uses NAMI screenshots. The two visible 2s leave just one possible cell in the top-left box. Sudoku players call this a hidden single.
 

@@ -8,7 +8,7 @@ NAMI учит решать судоку шаг за шагом. Подсказк
 
 ![В верхнем левом блоке двойка подходит только для второй клетки третьей строки.](docs/hidden-single.webp)
 
-[Видео · 22 секунды](https://raw.githubusercontent.com/artemoffM8/nami/main/docs/hidden-single.webm) · [Замеры решателя](docs/PERFORMANCE_PLAN.md) · [Почему две доски с пятью ходами могут различаться](docs/ENGINEERING_CASE_STUDY.md)
+[Скачать видео · WebM · 22 с](docs/hidden-single.webm) · [Замеры решателя](docs/PERFORMANCE_PLAN.md) · [Почему две доски с пятью ходами могут различаться](docs/ENGINEERING_CASE_STUDY.md)
 
 В ролике на экранах приложения показана «скрытая одиночка». Двойки в первой строке и третьем столбце оставляют для цифры 2 только одну клетку в верхнем левом блоке.
 
