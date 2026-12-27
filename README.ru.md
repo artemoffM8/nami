@@ -17,7 +17,7 @@ NAMI учит решать судоку шаг за шагом. Подсказк
 
 | Главная | Партия | Слои подсказки | Путь техник | Упражнение |
 |---|---|---|---|---|
-| <img src="docs/screenshots/01-home.png" width="150" alt="Главный экран"> | <img src="docs/screenshots/02-board.png" width="150" alt="Доска судоку"> | <img src="docs/screenshots/03-hint.png" width="150" alt="Слои подсказки"> | <img src="docs/screenshots/04-dojo.png" width="150" alt="Учебный план"> | <img src="docs/screenshots/05-drill.png" width="150" alt="Упражнение"> |
+| <img src="docs/screenshots/ru/01-home.png" width="150" alt="Главный экран"> | <img src="docs/screenshots/ru/02-board.png" width="150" alt="Доска судоку"> | <img src="docs/screenshots/ru/03-hint.png" width="150" alt="Слои подсказки"> | <img src="docs/screenshots/ru/04-dojo.png" width="150" alt="Учебный план"> | <img src="docs/screenshots/ru/05-drill.png" width="150" alt="Упражнение"> |
 
 </details>
 
